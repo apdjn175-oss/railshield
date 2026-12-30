@@ -1,0 +1,25 @@
+{
+  "name": "RailShield — Anti-Counterfeit Railway Ticketing PoC",
+  "short_name": "RailShield",
+  "description": "Offline cryptographic anti-counterfeit ticketing PoC for Indian Railways RailTech Challenge IC0000000192.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B2545",
+  "theme_color": "#0B2545",
+  "icons": [
+    {
+      "src": "./assets/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/img/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

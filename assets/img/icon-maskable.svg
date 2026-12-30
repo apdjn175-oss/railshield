@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="RailShield maskable icon">
+  <rect width="128" height="128" fill="#0B2545"/>
+  <path d="M64 24L96 35.5V62C96 81.8 82.4 98 64 104C45.6 98 32 81.8 32 62V35.5L64 24Z" fill="#134074" stroke="#E2E8F0" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M50 44H78V69C78 72.8 74.8 76 71 76H57C53.2 76 50 72.8 50 69V44Z" fill="#FFFFFF"/>
+  <rect x="54" y="48" width="20" height="13" rx="2.5" fill="#134074"/>
+  <circle cx="57" cy="69" r="2.6" fill="#059669"/>
+  <circle cx="71" cy="69" r="2.6" fill="#059669"/>
+  <path d="M53 77L46 88M75 77L82 88M48.5 83H79.5" stroke="#E2E8F0" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="84" cy="42" r="11.5" fill="#059669" stroke="#0B2545" stroke-width="2.5"/>
+  <path d="M79 42L82.5 45.5L89.5 38" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

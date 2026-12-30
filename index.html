@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none';">
+  <meta name="description" content="RailShield — Offline Cryptographic Anti-Counterfeit Ticketing PoC for Indian Railways RailTech Challenge IC0000000192.">
+  <meta name="theme-color" content="#0B2545">
+  <title>RailShield — Anti-Counterfeit Railway Ticketing PoC · IC0000000192</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/img/icon.svg">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./assets/css/styles.css">
+  <script src="./assets/js/theme-init.js"></script>
+</head>
+<body>
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand-group">
+        <img class="brand-logo" src="./assets/img/icon.svg" alt="RailShield shield emblem" width="40" height="40">
+        <div class="brand-text">
+          <h1 class="brand-title">RailShield</h1>
+          <p class="brand-subtitle">Anti-Counterfeit Railway Ticketing PoC · IC0000000192</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="pill pill-offline" id="offline-status-pill" title="Zero network calls after page load">
+          <span class="pill-dot"></span>
+          <span class="pill-text-full">Offline Verification Ready · 0 Bytes Uploaded</span>
+          <span class="pill-text-short">Offline Ready</span>
+        </span>
+        <span class="pill pill-kid desktop-only-pill" id="hsm-kid-pill" title="Active simulated Central CRIS HSM signing Key ID">
+          <span class="pill-label">KID</span>
+          <span id="hsm-kid-value">Initializing...</span>
+        </span>
+        <button type="button" class="btn-icon" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle light/dark theme">
+          <span id="theme-toggle-text">Dark</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="tab-nav" role="tablist" aria-label="RailShield Workspace Modes">
+      <div class="tab-nav-inner">
+        <button type="button" class="tab-btn is-active" id="tab-btn-counter" role="tab" aria-selected="true" aria-controls="panel-counter" data-tab="counter">
+          <span class="tab-num">1</span>
+          <span class="tab-label-full">Ticket Counter</span>
+          <span class="tab-label-short">Counter</span>
+          <span class="tab-hint">PRS / UTS Issuer</span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-btn-verifier" role="tab" aria-selected="false" aria-controls="panel-verifier" data-tab="verifier">
+          <span class="tab-num">2</span>
+          <span class="tab-label-full">TTE Handheld Verifier</span>
+          <span class="tab-label-short">TTE Scanner</span>
+          <span class="tab-hint">Offline Scanner</span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-btn-simulator" role="tab" aria-selected="false" aria-controls="panel-simulator" data-tab="simulator">
+          <span class="tab-num">3</span>
+          <span class="tab-label-full">Fraud &amp; Edge-Case Simulator</span>
+          <span class="tab-label-short">Fraud Demo</span>
+          <span class="tab-hint">6 PEC Demos</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="main-content">
+    <div id="toast-banner" class="toast-banner is-hidden no-print" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: TICKET COUNTER -->
+    <section id="panel-counter" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-btn-counter">
+      <div class="panel-header no-print">
+        <div>
+          <h2>Counter Ticket Issuer</h2>
+          <p class="panel-desc">Pick a 1-tap preset and press <strong>Issue &amp; Sign Ticket</strong> to generate an offline-verifiable ticket.</p>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <span class="kpi-label">Issued</span>
+            <strong class="kpi-value" id="kpi-issued-count">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Cancelled</span>
+            <strong class="kpi-value" id="kpi-cancelled-count">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Speed</span>
+            <strong class="kpi-value" id="kpi-last-latency">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2-Tap Quick Presets at top -->
+      <div class="card preset-card no-print">
+        <span class="preset-label">Quick Presets (Tap 1 → then Issue Ticket)</span>
+        <div class="preset-bar">
+          <button type="button" class="chip-btn" id="preset-darjeeling">12344 Darjeeling Mail (S2-42)</button>
+          <button type="button" class="chip-btn" id="preset-rajdhani">12302 Howrah Rajdhani (B4-18)</button>
+          <button type="button" class="chip-btn" id="preset-uts-sguj">UTS General: SGUJ → NJP (₹15)</button>
+          <button type="button" class="chip-btn" id="preset-uts-hwh">UTS Return: HWH → BWN (₹40)</button>
+        </div>
+      </div>
+
+      <div class="counter-grid">
+        <!-- Left: Ticket Form -->
+        <div class="card no-print">
+          <div class="card-head">
+            <h3>Ticket Details</h3>
+            <div class="segmented" role="group" aria-label="Ticket type">
+              <button type="button" class="seg-btn is-active" id="type-btn-prs" data-ticket-type="PRS">Reserved (PRS)</button>
+              <button type="button" class="seg-btn" id="type-btn-uts" data-ticket-type="UTS">Unreserved (UTS)</button>
+            </div>
+          </div>
+
+          <form id="ticket-form" class="ticket-form" novalidate>
+            <!-- PRS FIELDS -->
+            <div id="prs-fields" class="form-grid">
+              <label class="field">
+                <span>PNR Number</span>
+                <input type="text" id="prs-pnr" maxlength="10" required value="2451893201">
+              </label>
+              <label class="field">
+                <span>Train No.</span>
+                <input type="text" id="prs-train" maxlength="6" required value="12344">
+              </label>
+              <label class="field">
+                <span>Journey Date</span>
+                <input type="date" id="prs-date" required>
+              </label>
+              <label class="field">
+                <span>Class</span>
+                <select id="prs-class">
+                  <option value="SL" selected>SL — Sleeper</option>
+                  <option value="3A">3A — AC 3 Tier</option>
+                  <option value="2A">2A — AC 2 Tier</option>
+                  <option value="1A">1A — AC First</option>
+                  <option value="CC">CC — Chair Car</option>
+                  <option value="2S">2S — Second Sitting</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>From</span>
+                <input type="text" id="prs-from" maxlength="5" required value="NJP">
+              </label>
+              <label class="field">
+                <span>To</span>
+                <input type="text" id="prs-to" maxlength="5" required value="SDAH">
+              </label>
+              <label class="field">
+                <span>Coach</span>
+                <input type="text" id="prs-coach" maxlength="5" required value="S2">
+              </label>
+              <label class="field">
+                <span>Seat / Berth</span>
+                <input type="text" id="prs-seat" maxlength="4" required value="42">
+              </label>
+              <label class="field field-wide">
+                <span>Passenger Name</span>
+                <input type="text" id="prs-name" maxlength="32" required value="Ananya Sen">
+              </label>
+              <label class="field">
+                <span>Age</span>
+                <input type="number" id="prs-age" min="1" max="120" required value="34">
+              </label>
+              <label class="field">
+                <span>Fare (₹)</span>
+                <input type="number" id="prs-fare" min="5" max="99999" required value="365">
+              </label>
+              <label class="field field-wide">
+                <span>Counter ID</span>
+                <input type="text" id="prs-counter" maxlength="16" required value="NJP-PRS04">
+              </label>
+            </div>
+
+            <!-- UTS FIELDS -->
+            <div id="uts-fields" class="form-grid is-hidden">
+              <label class="field">
+                <span>UTS Ticket No.</span>
+                <input type="text" id="uts-no" maxlength="12" value="UTS8841209">
+              </label>
+              <label class="field">
+                <span>Journey Date</span>
+                <input type="date" id="uts-date">
+              </label>
+              <label class="field">
+                <span>From</span>
+                <input type="text" id="uts-from" maxlength="5" value="SGUJ">
+              </label>
+              <label class="field">
+                <span>To</span>
+                <input type="text" id="uts-to" maxlength="5" value="NJP">
+              </label>
+              <label class="field">
+                <span>Journey Type</span>
+                <select id="uts-journey-type">
+                  <option value="S" selected>Single Journey</option>
+                  <option value="R">Return Journey</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Passengers</span>
+                <input type="number" id="uts-passengers" min="1" max="9" value="1">
+              </label>
+              <label class="field">
+                <span>Fare (₹)</span>
+                <input type="number" id="uts-fare" min="5" max="5000" value="15">
+              </label>
+              <label class="field">
+                <span>Counter ID</span>
+                <input type="text" id="uts-counter" maxlength="16" value="SGUJ-UTS02">
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg" id="btn-issue-ticket">
+                Issue &amp; Sign Ticket
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right: Thermal Ticket Preview -->
+        <div class="card ticket-preview-card">
+          <div class="card-head no-print">
+            <h3>Printed Ticket Preview</h3>
+            <span id="latency-badge" class="latency-badge is-hidden"></span>
+          </div>
+
+          <div id="thermal-ticket-wrapper" class="thermal-wrapper">
+            <div class="thermal-ticket" id="thermal-ticket-surface">
+              <div class="thermal-header">
+                <div class="thermal-brand">
+                  <span class="thermal-ir">INDIAN RAILWAYS</span>
+                  <span class="thermal-sub">RAILSHIELD SIGNED TICKET · IC0000000192</span>
+                </div>
+                <span class="thermal-type-badge" id="tkt-type-badge">PRS</span>
+              </div>
+              <div class="thermal-body">
+                <div class="thermal-left">
+                  <div class="thermal-id-row">
+                    <span class="thermal-id-label" id="tkt-id-label">PNR</span>
+                    <strong class="thermal-id-value mono" id="tkt-id-value">—</strong>
+                  </div>
+                  <div class="thermal-route" id="tkt-route">— → —</div>
+                  <div class="thermal-meta-grid" id="tkt-meta-grid"></div>
+                  <div class="thermal-fare-box">
+                    <span class="thermal-fare-label">FARE</span>
+                    <strong class="thermal-fare-value" id="tkt-fare-value">₹0</strong>
+                  </div>
+                  <div class="thermal-fallback-box">
+                    <span class="thermal-fallback-label">TORN QR FALLBACK CODE</span>
+                    <strong class="thermal-fallback-value mono" id="tkt-fallback-value">---- ----</strong>
+                  </div>
+                </div>
+                <div class="thermal-perforation" aria-hidden="true"></div>
+                <div class="thermal-right">
+                  <div class="qr-frame" id="tkt-qr-frame">
+                    <canvas id="ticket-qr-canvas" width="240" height="240" aria-label="Cryptographically signed ticket QR code"></canvas>
+                  </div>
+                  <p class="qr-caption mono" id="tkt-qr-caption">EC Level H · Copy-Evident Micro-Dot Border</p>
+                </div>
+              </div>
+              <div class="thermal-footer mono">
+                <span id="tkt-footer-kid">KID: —</span>
+                <span id="tkt-footer-ctr">CTR: —</span>
+                <span id="tkt-footer-ver">RS1 · v1</span>
+              </div>
+              <div class="thermal-cancelled-stamp is-hidden" id="tkt-cancelled-stamp">CANCELLED · REVOKED</div>
+            </div>
+          </div>
+
+          <div class="ticket-actions no-print">
+            <button type="button" class="btn btn-emerald" id="btn-send-to-tte" disabled>Send to TTE Scanner</button>
+            <button type="button" class="btn btn-secondary" id="btn-download-png" disabled>Download PNG</button>
+            <button type="button" class="btn btn-danger-outline" id="btn-cancel-ticket" disabled>Cancel Ticket</button>
+            <button type="button" class="btn btn-secondary" id="btn-print-preview" disabled>Print Preview</button>
+          </div>
+
+          <!-- Collapsed technical payload details -->
+          <details class="tech-accordion no-print">
+            <summary class="tech-summary">
+              <span>Technical Proof &amp; Payload</span>
+              <span class="tech-summary-meta" id="tkt-tech-meta">Collapsed</span>
+            </summary>
+            <div class="tech-body">
+              <div class="tech-kv-row">
+                <span>Algorithm</span>
+                <strong class="mono" id="crypto-algo-label">loading...</strong>
+              </div>
+              <div class="tech-kv-row">
+                <span>Payload Size</span>
+                <strong class="mono"><span id="tkt-byte-len">0</span> bytes (<span id="tkt-algo-short">RS1</span>)</strong>
+              </div>
+              <div class="tech-kv-row">
+                <span>Anti-Replay Nonce</span>
+                <strong class="mono" id="tkt-nonce-val">—</strong>
+              </div>
+              <label class="field">
+                <span>Compact Signed QR Payload</span>
+                <textarea id="tkt-payload-readonly" class="mono payload-box" rows="3" readonly aria-label="Compact signed QR payload"></textarea>
+              </label>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TTE HANDHELD VERIFIER -->
+    <section id="panel-verifier" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-verifier">
+      <div class="panel-header no-print">
+        <div>
+          <h2>TTE Ticket Scanner</h2>
+          <p class="panel-desc">Simple, offline ticket check. Set your Train &amp; Coach, then tap <strong>Scan / Verify Ticket</strong>.</p>
+        </div>
+      </div>
+
+      <!-- Compact Duty Bar -->
+      <div class="card duty-bar no-print">
+        <div class="duty-title">
+          <span class="duty-dot"></span>
+          <strong>On Duty</strong>
+        </div>
+        <div class="duty-inputs">
+          <label class="duty-field">
+            <span>Train</span>
+            <input type="text" id="tte-train" value="12344" maxlength="6" aria-label="Duty Train Number">
+          </label>
+          <label class="duty-field">
+            <span>Coach</span>
+            <input type="text" id="tte-coach" value="S2" maxlength="6" aria-label="Duty Current Coach">
+          </label>
+          <label class="duty-field duty-date-field">
+            <span>Date</span>
+            <input type="date" id="tte-date" aria-label="Duty Date">
+          </label>
+        </div>
+      </div>
+
+      <div class="verifier-grid">
+        <!-- Big clean Scan / Verify Ticket card -->
+        <div class="card scan-card no-print">
+          <h3 class="scan-card-title">Scan / Verify Ticket</h3>
+
+          <div class="primary-scan-actions">
+            <button type="button" class="btn btn-primary btn-scan-big" id="btn-start-camera">Scan QR with Camera</button>
+            <button type="button" class="btn btn-danger btn-scan-big is-hidden" id="btn-stop-camera">Stop Camera</button>
+            <label class="btn btn-secondary btn-scan-big file-label">
+              <span>Upload Ticket / QR Image</span>
+              <input type="file" id="qr-image-upload" accept="image/*" class="is-hidden-input">
+            </label>
+          </div>
+          <video id="camera-preview" class="camera-preview is-hidden" playsinline muted></video>
+          <p class="verify-hint" id="barcode-support-msg">Checking camera QR support...</p>
+
+          <div class="scan-divider"><span>OR PICK A TICKET</span></div>
+
+          <label class="field">
+            <span>Issued Ticket Queue</span>
+            <select id="tte-ticket-queue">
+              <option value="">— No tickets issued yet —</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-emerald btn-lg scan-verify-btn" id="btn-verify-selected">Verify Selected Ticket</button>
+
+          <!-- Clean secondary fallback toggles -->
+          <details class="sub-accordion" id="fallback-accordion">
+            <summary class="sub-summary">Torn / Wet QR? Enter 8-Digit Code</summary>
+            <div class="sub-body">
+              <div class="fallback-input-row">
+                <input type="text" id="tte-fallback-input" class="mono fallback-input" maxlength="9" placeholder="XXXX-XXXX" aria-label="8-digit fallback auth code">
+                <button type="button" class="btn btn-primary" id="btn-verify-fallback">Verify Code</button>
+              </div>
+              <p class="rate-status" id="fallback-rate-status">Rate-limit guard active · 5 failed tries triggers 30s lockout.</p>
+            </div>
+          </details>
+
+          <details class="sub-accordion" id="paste-accordion">
+            <summary class="sub-summary">Paste Raw Signed Payload (Advanced)</summary>
+            <div class="sub-body">
+              <textarea id="tte-payload-input" class="mono payload-box" rows="3" placeholder="RS1|IR-...|PAYLOAD|SIGNATURE" aria-label="Raw signed payload"></textarea>
+              <div class="verify-row-actions">
+                <button type="button" class="btn btn-primary" id="btn-verify-payload">Verify Payload</button>
+                <button type="button" class="btn btn-secondary" id="btn-clear-payload">Clear</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Arm's-Length Verdict Column -->
+        <div class="verdict-column">
+          <div id="verdict-card" class="verdict-card verdict-idle" role="region" aria-live="polite" aria-label="Verification verdict">
+            <div class="verdict-idle-content">
+              <div class="verdict-icon-badge">QR</div>
+              <h3>Ready to Scan</h3>
+              <p>Tap <strong>Scan QR</strong>, upload a ticket image, or pick a ticket to see an instant VALID / FAKE / DUPLICATE verdict.</p>
+            </div>
+          </div>
+
+          <!-- Collapsed Technical Proof & Audit Details (Evaluator View) -->
+          <details class="tech-accordion no-print" id="sync-drawer">
+            <summary class="tech-summary">
+              <span>Technical Proof &amp; Audit Details</span>
+              <span class="tech-summary-meta" id="sync-summary-meta">Revocation: 0 KB · Scans: 0</span>
+            </summary>
+            <div class="tech-body">
+              <div class="sync-section">
+                <div class="sync-section-head">
+                  <strong>Last Scan Proof</strong>
+                  <span class="pill-mini mono" id="last-proof-latency">—</span>
+                </div>
+                <div class="key-meta mono" id="last-proof-meta">No scan performed yet.</div>
+              </div>
+
+              <div class="sync-section">
+                <div class="sync-section-head">
+                  <strong>Cached CRIS HSM Public Key</strong>
+                  <span class="pill-mini" id="sync-algo-pill">—</span>
+                </div>
+                <div class="key-meta mono" id="sync-pubkey-meta"></div>
+                <textarea id="sync-pubkey-box" class="mono payload-box" rows="2" readonly aria-label="Cached public key SPKI"></textarea>
+              </div>
+
+              <div class="sync-section">
+                <div class="sync-section-head">
+                  <strong>Signed Revocation List (HSM Protected)</strong>
+                  <span class="pill-mini" id="sync-revocation-size">0 entries · &lt; 50 KB</span>
+                </div>
+                <div class="key-meta mono" id="sync-revocation-sig-status">HSM Signature: Pending</div>
+                <ul id="sync-revocation-list" class="mini-list"></ul>
+              </div>
+
+              <div class="sync-section">
+                <div class="sync-section-head">
+                  <strong>WORM Audit Log (SHA-256 Hash-Chained)</strong>
+                  <div class="sync-btn-group">
+                    <button type="button" class="btn btn-sm btn-emerald" id="btn-verify-worm">Verify Audit Chain Integrity</button>
+                    <button type="button" class="btn btn-sm btn-danger-outline" id="btn-reset-logs">Reset Logs</button>
+                  </div>
+                </div>
+                <div class="worm-status-box is-hidden" id="worm-status-box" role="status" aria-live="polite"></div>
+                <ul id="sync-audit-list" class="mini-list"></ul>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FRAUD & EDGE-CASE SIMULATOR -->
+    <section id="panel-simulator" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-simulator">
+      <div class="panel-header no-print">
+        <div>
+          <h2>Security &amp; Fraud Simulator</h2>
+          <p class="panel-desc">Interactive live demos for Railway Board PEC evaluators — real-world ticket scams and national-level cyber attacks.</p>
+        </div>
+        <div class="segmented sim-subtabs" role="tablist" aria-label="Simulator category">
+          <button type="button" class="seg-btn is-active" id="sim-tab-fraud" role="tab" aria-selected="true" data-sim-tab="fraud">Ticket Fraud (6)</button>
+          <button type="button" class="seg-btn" id="sim-tab-cyber" role="tab" aria-selected="false" data-sim-tab="cyber">Cyber Attacks (6)</button>
+        </div>
+      </div>
+
+      <!-- Sub-tab 1: Ticket Fraud (6) -->
+      <div id="sim-view-fraud" class="sim-view is-active">
+      <div class="sim-grid" id="simulator-grid">
+        <article class="card sim-card">
+          <div class="sim-card-top">
+            <span class="sim-tag tag-red">Attack 1</span>
+            <span class="sim-target">Integrity</span>
+          </div>
+          <h3>Blade / Photoshop Edit</h3>
+          <p>Alters a genuine ₹15 UTS ticket to ₹1500 &amp; NDLS without the HSM key → caught instantly.</p>
+          <button type="button" class="btn btn-danger sim-run-btn" data-sim="tamper">Run Tamper Attack</button>
+        </article>
+
+        <article class="card sim-card">
+          <div class="sim-card-top">
+            <span class="sim-tag tag-red">Attack 2</span>
+            <span class="sim-target">Revocation</span>
+          </div>
+          <h3>Cancel-After-Print Scam</h3>
+          <p>Cancels a real ticket into the offline list, then scans the old printout → RED Cancelled Alert.</p>
+          <button type="button" class="btn btn-danger sim-run-btn" data-sim="cancel">Run Cancelled Scam</button>
+        </article>
+
+        <article class="card sim-card">
+          <div class="sim-card-top">
+            <span class="sim-tag tag-amber">Edge Case 3</span>
+            <span class="sim-target">PRS Protection</span>
+          </div>
+          <h3>Twin Copy: Coach S6 vs S2</h3>
+          <p>Photocopy scanned first in S6, real ticket later in S2 → Govt ID check protects real passenger.</p>
+          <button type="button" class="btn btn-amber sim-run-btn" data-sim="twin-prs">Run S6 vs S2 Conflict</button>
+        </article>
+
+        <article class="card sim-card">
+          <div class="sim-card-top">
+            <span class="sim-tag tag-amber">Edge Case 4</span>
+            <span class="sim-target">UTS Anti-Copy</span>
+          </div>
+          <h3>Twin Copy: Unreserved UTS</h3>
+          <p>Duplicate UTS across D1 &amp; D8 → Moiré blur warning, nail-scratch check &amp; RPF alert.</p>
+          <button type="button" class="btn btn-amber sim-run-btn" data-sim="twin-uts">Run UTS Twin Alert</button>
+        </article>
+
+        <article class="card sim-card">
+          <div class="sim-card-top">
+            <span class="sim-tag tag-amber">Edge Case 5</span>
+            <span class="sim-target">Duty Check</span>
+          </div>
+          <h3>Wrong Train / Expired Date</h3>
+          <p>Valid ticket from yesterday (Train 12302) scanned on today's Train 12344 → auto rejected.</p>
+          <button type="button" class="btn btn-amber sim-run-btn" data-sim="expired">Run Expired Ticket</button>
+        </article>
+
+        <article class="card sim-card">
+          <div class="sim-card-top">
+            <span class="sim-tag tag-emerald">Recovery 6</span>
+            <span class="sim-target">Torn / Wet QR</span>
+          </div>
+          <h3>Torn QR Recovery</h3>
+          <p>Recovers a damaged QR offline using its deterministic 8-digit Signed Fallback Auth Code.</p>
+          <button type="button" class="btn btn-emerald sim-run-btn" data-sim="torn">Run Fallback Recovery</button>
+        </article>
+      </div>
+
+      <div id="sim-result-panel" class="card sim-result-panel is-hidden">
+        <div class="sim-result-head">
+          <div>
+            <span class="sim-result-kicker">SIMULATION RESULT</span>
+            <h3 id="sim-result-title">—</h3>
+          </div>
+          <button type="button" class="btn btn-secondary" id="btn-sim-open-verifier">Open in TTE Scanner</button>
+        </div>
+        <p id="sim-result-explain" class="sim-result-explain"></p>
+        <div id="sim-visual-compare" class="sim-visual-compare is-hidden">
+          <div class="sim-visual-box">
+            <span class="sim-visual-label" id="sim-visual-label-left">Original QR</span>
+            <canvas id="sim-qr-left" width="160" height="160"></canvas>
+          </div>
+          <div class="sim-visual-box">
+            <span class="sim-visual-label" id="sim-visual-label-right">Damaged / Copy QR</span>
+            <canvas id="sim-qr-right" width="160" height="160"></canvas>
+          </div>
+        </div>
+        <div id="sim-verdict-host"></div>
+      </div>
+      </div>
+
+      <!-- Sub-tab 2: Cyber Attacks (6) -->
+      <div id="sim-view-cyber" class="sim-view is-hidden">
+        <!-- National Security Posture Banner (inside Tab 3 Cyber sub-tab only) -->
+        <div class="posture-banner" aria-label="National security posture badges">
+          <span class="posture-badge">FIPS 140-3 HSM Ready</span>
+          <span class="posture-badge">Strict CSP (connect-src 'none')</span>
+          <span class="posture-badge">Zero-XSS DOM</span>
+          <span class="posture-badge">mTLS Counter Tunnel</span>
+          <span class="posture-badge">Post-Quantum (ML-DSA) Ready</span>
+          <span class="posture-badge">CERT-In / STQC Audit Ready</span>
+        </div>
+
+        <div class="sim-grid" id="cyber-simulator-grid">
+          <article class="card sim-card">
+            <div class="sim-card-top">
+              <span class="sim-tag tag-red">Cyber 1</span>
+              <span class="sim-target">Zero-XSS</span>
+            </div>
+            <h3>XSS / Script Injection</h3>
+            <p>Injects a script tag into the QR payload. Blocked by strict schema sanitizer &amp; CSP with 0 execution.</p>
+            <button type="button" class="btn btn-danger cyber-run-btn" data-cyber="xss">Run XSS Attack</button>
+          </article>
+
+          <article class="card sim-card">
+            <div class="sim-card-top">
+              <span class="sim-tag tag-red">Cyber 2</span>
+              <span class="sim-target">Key Pinning</span>
+            </div>
+            <h3>Fake / Spoofed HSM Key</h3>
+            <p>Attacker generates a rogue keypair and signs a forged ticket. Rejected by pinned CRIS HSM KID &amp; key.</p>
+            <button type="button" class="btn btn-danger cyber-run-btn" data-cyber="rogue-key">Run Spoofed Key</button>
+          </article>
+
+          <article class="card sim-card">
+            <div class="sim-card-top">
+              <span class="sim-tag tag-red">Cyber 3</span>
+              <span class="sim-target">MITM Integrity</span>
+            </div>
+            <h3>Revocation List Tampering</h3>
+            <p>Attacker deletes a cancelled PNR from the offline list. Caught immediately by HSM list signature check.</p>
+            <button type="button" class="btn btn-danger cyber-run-btn" data-cyber="rev-tamper">Run MITM Tamper</button>
+          </article>
+
+          <article class="card sim-card">
+            <div class="sim-card-top">
+              <span class="sim-tag tag-amber">Cyber 4</span>
+              <span class="sim-target">Rate Limit</span>
+            </div>
+            <h3>8-Digit Brute-Force Flood</h3>
+            <p>Fires 6 rapid automated guesses on the torn-QR backup code. Triggers automatic lockout &amp; cooldown.</p>
+            <button type="button" class="btn btn-amber cyber-run-btn" data-cyber="bruteforce">Run Brute-Force</button>
+          </article>
+
+          <article class="card sim-card">
+            <div class="sim-card-top">
+              <span class="sim-tag tag-amber">Cyber 5</span>
+              <span class="sim-target">Anti-Replay</span>
+            </div>
+            <h3>Replay &amp; Clock-Spoof</h3>
+            <p>Replays a captured raw payload with a spoofed future timestamp. Blocked by nonce &amp; time-window guard.</p>
+            <button type="button" class="btn btn-amber cyber-run-btn" data-cyber="replay">Run Replay Attack</button>
+          </article>
+
+          <article class="card sim-card">
+            <div class="sim-card-top">
+              <span class="sim-tag tag-navy">Cyber 6</span>
+              <span class="sim-target">WORM Ledger</span>
+            </div>
+            <h3>Audit Log Insider Tamper</h3>
+            <p>Alters a past scan record in memory. SHA-256 WORM hash-chain check flags the exact broken block index.</p>
+            <button type="button" class="btn btn-primary cyber-run-btn" data-cyber="audit-tamper">Run Log Tamper</button>
+          </article>
+        </div>
+
+        <div id="cyber-result-panel" class="card cyber-result-panel is-hidden">
+          <div class="sim-result-head">
+            <div>
+              <span class="sim-result-kicker">CYBER DEFENSE TELEMETRY</span>
+              <h3 id="cyber-result-title">—</h3>
+            </div>
+            <button type="button" class="btn btn-emerald" id="btn-cyber-verify-worm">Verify Audit Chain Integrity</button>
+          </div>
+          <div id="cyber-verdict-host"></div>
+          <div id="cyber-worm-status" class="worm-status-box is-hidden" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer no-print">
+    <p>RailShield PoC · Indian Railways RailTech Challenge <strong>IC0000000192</strong> · Offline Web Crypto &amp; Pure JS QR Engine</p>
+  </footer>
+
+  <script src="./assets/js/security-guard.js"></script>
+  <script src="./assets/js/crypto-engine.js"></script>
+  <script src="./assets/js/qr-encoder.js"></script>
+  <script src="./assets/js/app.js"></script>
+</body>
+</html>
